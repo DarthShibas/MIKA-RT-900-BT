@@ -1,11 +1,18 @@
 # MIKA for the Radtel RT-900 BT
 
-> **Not ready yet. There is nothing to install here so far.**
+> **There is no firmware here, and it isn't certain that there will be.** This radio is still being looked into.
 
-This will be free firmware for the Radtel RT-900 BT, with the same buttons, settings, three powers, update mode and KITSUNE CPS as the other
-MIKA and KITSUNE radios, as far as the radio itself allows. Independent and unofficial: not made or endorsed by the maker.
+This is the place for MIKA, free firmware, on the Radtel RT-900 BT, the model with Bluetooth. Independent and unofficial: not made or
+endorsed by the maker.
 
-What that looks like can be seen on the pages that are ready:
+**What works today:** [KITSUNE CPS](https://github.com/DarthShibas/KITSUNE-RT-4D), a free Mac program, edits this radio's 999 channels, its
+settings and its side keys through the programming cable, and backs it up, calibration included. The radio keeps its maker's firmware for
+that, V1.20P (menu 49 shows the version). So far this was tried with a simulated radio, not on a real one.
+
+**Why MIKA is harder here:** the RT-900 BT has another kind of processor than the RT-900 without Bluetooth and than the other MIKA radios, a
+Bluetooth chip by JieLi. Firmware for one of the two models doesn't run on the other: never install it there.
+
+What MIKA and KITSUNE look like can be seen on the pages that are ready:
 
 | Radio | Firmware |
 |---|---|

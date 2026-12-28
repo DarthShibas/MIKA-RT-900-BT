@@ -2,7 +2,10 @@
 
 - Nothing is built yet. Begin with the page of a finished radio, for example MIKA-RT-890, and use its layout
 - Copy `tools/check_page.py` and `tools/page.json` from there with the first version, and add a `CHANGELOG.md`
-- Find out which processor, radio chip and FM chip this radio has before promising anything on the page
+- The processor is a JieLi AC695x (according to two published sources, not seen on a board), not the ARM chip of the RT-900 without Bluetooth.
+  The source Radtel published is for that other model. The compiler is JieLi's own. Radio chip, FM chip and pins aren't confirmed
+- Until there is firmware, KITSUNE CPS handles the radio with its maker's firmware: `cps/radios/rt900bt.js` in KITSUNE-RT-4D
+- Don't promise firmware on the page before it is certain that it can be built and that a failed update can be repaired
 
 <!-- shared: the text below is the same in every MIKA and KITSUNE repository. Change it in all of them. -->
 ## The front page is part of every update
