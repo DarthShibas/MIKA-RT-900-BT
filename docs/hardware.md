@@ -3,7 +3,8 @@
 Found on December 27 and 28, 2026, by studying the maker's firmware V1.20P (board H1.1B) and its update program, and by running the parts that do
 an update on a computer. Facts for writing own firmware; none of the maker's code or files is here.
 
-**On a real radio** only one thing was tried so far: reading and writing the channels and settings with KITSUNE CPS 2.72. It works. Nothing was
+**On a real radio** two things were tried, both on December 28, 2026, and both work: reading and writing the channels and settings with KITSUNE CPS 2.72, and the whole way
+of an update with the version the radio already had. The update mode, the loader over the cable and the comparison are confirmed by that; nothing had to be written. Nothing was
 measured on a board.
 
 ## Chips
@@ -12,7 +13,7 @@ measured on a board.
 |---|---|---|
 | Processor | JieLi AC695X, family BR23, instruction set pi32v2, with 1 MB of flash memory | Named in the firmware file. The size follows from the layout below |
 | Radio chip | BK4819 family | Register values match the BK4819 driver Radtel published for the RT-900 without Bluetooth |
-| Screen | ST7735 type | Its commands (2A, 2B, 2C, 11, 29, 36, 3A, B1, E0) are sent to it |
+| Screen | ST7735 type, 160 x 128, 16 bits for each point | Its commands (2A, 2B, 2C, 11, 29, 36, 3A, B1, E0) are sent to it, with 36 = 60 and 3A = 05 |
 | Memory chip | SPI flash on the same bus as the screen. Channels, settings and calibration are in it | Read (03) and block erase (52) with a 24-bit address are sent to it |
 | FM broadcast | Probably the receiver inside the processor. RDS: not known | Only names of tasks (fm_inside) |
 
@@ -22,23 +23,28 @@ The program asks for a pin by its number and then changes one bit. Number and bi
 
 | Pin | Job | How sure |
 |---|---|---|
-| PC0, PC1, PA10 | Radio chip: select, clock, data, by software | Sure |
-| PB10, PB8 | Screen: select; low for a command, high for data | Sure |
+| PC0, PC1, PA10 | Radio chip: select, clock, data, by software. 8 bits for the register (80 added for reading), then 16 bits | Sure |
+| PB0, PB1, PB2 | The bus of screen and memory chip: clock, data out, data in. It is the processor's unit SPI1, port A | Sure |
+| PB10, PB8, PB9 | Screen: select; low for a command, high for data; reset, low for a moment | Sure |
 | PB4 | Memory chip: select | Sure |
 | PC2 to PC5 | Keypad: the lines that are driven | Sure |
-| PA6 to PA9 | Keypad: the lines that are read, low when pressed. PA7 and PA8 low without the matrix: the two side keys at switch-on | Sure |
+| PA6 to PA9 | Keypad: the lines that are read, low when pressed, with the processor's pull-ups. One key on each of them connects to ground, without the matrix: the two side keys are on PA7 and PA8 | Sure |
 | PA12 | PTT, low when pressed | Sure: with it, keys at switch-on choose the hidden modes |
-| USB D− and D+ (numbers 62 and 61) | The programming cable: the radio sends on D− and receives on D+ | Sure for updates |
-| PB7 | Screen light | Sure: follows the light setting |
-| PB6 | Power switch, high when it is turned off | Likely |
-| PB11 | Holds the power on; low switches the radio off | Likely |
+| USB D+ and D− (numbers 61 and 62) | The programming cable, on the processor's unit UART1: the radio sends on D+ and receives on D− | Sure for updates |
+| PB7 | Screen light, on when high | Sure: follows the light setting |
+| PB6 | Power switch, high when it is turned off | Sure: the program saves and switches off then |
+| PB11 | Holds the power on; low switches the radio off | Likely. The loader doesn't touch it, and the radio stays on |
+| PA1, PB3 | Voltages, measured with channels 0 and 6. One should be the battery | Which is which: open |
+| PA3, PA4 | Read as a pair, with pull-ups: probably a knob that turns in steps | Likely |
 | PB5 | Receive lamp: on while a signal opens the squelch | Likely |
 | PR1 | Speaker amplifier | Likely |
 | PR0 | An output, perhaps the transmit lamp | Open |
-| PC7, PA3, PA4 | Used, purpose open | Open |
+| PC7 | An output, purpose open | Open |
 
 Transmit power goes through the radio chip (register 36), as in Radtel's published source. Its outputs also switch the receive and transmit
-paths of the bands there; not compared for this radio yet. Open: microphone path, battery voltage, which SPI unit is used.
+paths of the bands there; not compared for this radio yet. Open: microphone path.
+
+The keypad has 20 places: 4 lines (PC2 to PC5, one at a time low) by 4 (PA6 to PA9), and the 4 keys to ground. Which key is where: open, test 1 asks.
 
 ## The flash memory in the processor
 
@@ -106,7 +112,7 @@ have this update mode without anything of Radtel's.
 ### The note for the start program
 
 112 bytes, 256 bytes before the end of a 4 KB block (0xEAF00 in V1.20P), and also in the memory, which lasts through a restart. It is `UPDATA_PARM` in
-`include_lib/update/update.h` of the SDK: checksum of bytes 2 to 79, 5A04 for the cable, 5A01 for ready, 5441, at 40 the two pins and the speed, at 72 the place of the loader.
+`include_lib/update/update.h` of the SDK: checksum of bytes 2 to 79, 5A04 for the cable, 5A01 for ready, 5441, at 40 the numbers of the two pins and the speed, at 72 the place of the loader.
 
 ### If it breaks off
 
@@ -139,7 +145,21 @@ The loader erases the block at 0x3000 first, writes from the end to the start, a
 
 The start program, the update mode and the loader were run on a computer, instruction by instruction, with a simulated flash chip and serial line, against KITSUNE CPS itself.
 An update to another version, the same version again, a cable with faults, a plug pulled out in the middle, and the power cut off at 76 different moments: in the end the
-right firmware was in the flash every time. This can't show a wrong idea about the hardware, and it isn't a try on a real radio. The simulation needs the maker's files, so it isn't here.
+right firmware was in the flash every time. This can't show a wrong idea about the hardware, and writing wasn't tried on a real radio. The simulation needs the maker's files, so it isn't here.
+
+## Test programs
+
+The update mode only looks for a part `ota.bin` with a program named `uart_user.bin` in it. It does without any `flash.bin`, and it doesn't check who made the program, only its
+checksum. So a file with nothing but our own program in it is fetched, kept in VM, and started once from the memory at 0x9000, in the place of the loader. The program area isn't touched.
+After switching off and on, the start program finds the maker's firmware in order and starts it.
+
+- `source/build.sh` makes such a file from `source/test/`, `source/pack.py` packs it. KITSUNE CPS sends it and shows the lines of text it reports (Firmware page, 2.96 and later)
+- A test program clears the note in the memory first, so that every restart leads to the maker's firmware. It doesn't touch PB11, so the knob always switches the radio off
+- It resets the watchdog (register 80 of the power part, bit 6) and has no loop that can wait forever
+- It never writes to the radio chip, only reads
+- The messages are packed like those of the update: `4D` and a line of text from the radio, `4D 50` from the computer as a sign of life
+- **Test 1** (December 28, 2026): screen, keys, lamp, light, voltages, radio chip, cable in both directions. Tried with the maker's update mode and start program on a computer, with
+  a simulated screen, keypad and chips. **Not on a real radio yet**
 
 ## Tools
 
@@ -150,9 +170,10 @@ right firmware was in the flash every time. This can't show a wrong idea about t
   compiled and linked with these tools; packing it wasn't tried
 - Reading the maker's files: https://github.com/kagaimiq/jl-misctools and https://github.com/kagaimiq/jielie
 
-## Before anything goes on a radio
+## Before any firmware goes on a radio
 
-1. KITSUNE CPS can put the maker's V1.20P back from a Mac. Built, in 2.88. **To do: try it on the real radio**
+1. KITSUNE CPS can put the maker's V1.20P back from a Mac, since 2.88. The way works on a real radio, see above; writing a different version was tried only on a computer
 2. The way back for a radio that doesn't start is understood: above. It works as long as the start program stays and the update wasn't finished
 3. A finished update with a firmware that hangs is another matter: then only that firmware's own update mode helps. So the first own firmware looks at the two side keys
-   before anything else and has this update mode, does as little as possible besides, and never transmits. It keeps the maker's start program
+   before anything else and has this update mode, does as little as possible besides, and never transmits. It keeps the maker's start program. That update mode is tried as a test
+   program from the memory before

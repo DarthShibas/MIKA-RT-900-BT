@@ -1,10 +1,13 @@
 # MIKA for the Radtel RT-900 BT: how to work here
 
-- Nothing is built yet. Begin with the page of a finished radio, for example MIKA-RT-890, and use its layout
+- There is no firmware yet, only test programs that run from the memory: `source/`, and "Test programs" in `docs/hardware.md`. Publish one with `cps/release_firmware.py --test` in
+  KITSUNE-Amateur-Radio-CPS, each with a new version (MIKA v0.1, v0.2 …). They never transmit and never write to the flash memory unless the owner knows and agrees
+- For the first firmware, begin with the page of a finished radio, for example MIKA-RT-890, and use its layout
 - Copy `tools/check_page.py` and `tools/page.json` from there with the first version, and add a `CHANGELOG.md`
 - Read `docs/hardware.md` first: chips, pins, update file, cable protocol and tools, with how sure each is. Keep it up to date
 - The processor is a JieLi AC695X, not the ARM chip of the RT-900 without Bluetooth: Radtel's published source is for that other model
-- Order of work: putting the maker's firmware back from a Mac (in KITSUNE CPS since 2.88, to be tried on the real radio), then a first small firmware without transmitting, then the rest
+- Order of work: putting the maker's firmware back from a Mac (done: KITSUNE CPS 2.88, the owner's radio said it had this version already), then test programs that run from the
+  memory only and never transmit, then a first small firmware without transmitting, then the rest
 - The first thing any firmware of ours does is look at the two side keys and go into the update mode when both are held. JieLi's published source for it is `apps/common/update/uart_update.c`
   in their SDK. The maker's start program stays
 - Radtel's firmware file, parts of it and anything unpacked from it never go into the repository, only facts about it
