@@ -5,7 +5,7 @@
 This is the place for MIKA, free firmware, on the Radtel RT-900 BT, the model with Bluetooth. Independent and unofficial: not made or
 endorsed by the maker.
 
-**What works today:** [KITSUNE CPS](https://github.com/DarthShibas/KITSUNE-RT-4D), a free Mac program, edits this radio's 999 channels, its
+**What works today:** [KITSUNE CPS](https://github.com/DarthShibas/KITSUNE-Amateur-Radio-CPS), a free Mac program, edits this radio's 999 channels, its
 settings and its side keys through the programming cable, and backs it up, calibration included. The radio keeps its maker's firmware for
 that, V1.20P (menu 49 shows the version). So far this was tried with a simulated radio, not on a real one.
 
@@ -19,8 +19,9 @@ What MIKA and KITSUNE look like can be seen on the pages that are ready:
 
 | Radio | Firmware |
 |---|---|
+| The Mac program for all of them | [KITSUNE-Amateur-Radio-CPS](https://github.com/DarthShibas/KITSUNE-Amateur-Radio-CPS) |
 | Radtel RT-752 | [MIKA-RT-752](https://github.com/DarthShibas/MIKA-RT-752) |
 | Radtel RT-890 | [MIKA-RT-890](https://github.com/DarthShibas/MIKA-RT-890) |
-| Radtel RT-4D, and the Mac program for all of them | [KITSUNE-RT-4D](https://github.com/DarthShibas/KITSUNE-RT-4D) |
+| Radtel RT-4D | [KITSUNE-RT-4D](https://github.com/DarthShibas/KITSUNE-RT-4D) |
 | KSUN UV60D (Quansheng UV-K5) | [KITSUNE-UV-60D](https://github.com/DarthShibas/KITSUNE-UV-60D) |
 | MIKA ATS25X1, a receiver | [MIKA-ATS25X1](https://github.com/DarthShibas/MIKA-ATS25X1) |
