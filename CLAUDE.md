@@ -4,7 +4,10 @@
 - Copy `tools/check_page.py` and `tools/page.json` from there with the first version, and add a `CHANGELOG.md`
 - Read `docs/hardware.md` first: chips, pins, update file, cable protocol and tools, with how sure each is. Keep it up to date
 - The processor is a JieLi AC695X, not the ARM chip of the RT-900 without Bluetooth: Radtel's published source is for that other model
-- Order of work: putting the maker's firmware back from a Mac, then a first small firmware without transmitting, then the rest
+- Order of work: putting the maker's firmware back from a Mac (in KITSUNE CPS since 2.88, to be tried on the real radio), then a first small firmware without transmitting, then the rest
+- The first thing any firmware of ours does is look at the two side keys and go into the update mode when both are held. JieLi's published source for it is `apps/common/update/uart_update.c`
+  in their SDK. The maker's start program stays
+- Radtel's firmware file, parts of it and anything unpacked from it never go into the repository, only facts about it
 - Until there is firmware, KITSUNE CPS handles the radio with its maker's firmware: `cps/radios/rt900bt.js` in KITSUNE-Amateur-Radio-CPS
 - Don't promise firmware on the page before it is certain that it can be built and that a failed update can be repaired
 
