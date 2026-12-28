@@ -1,4 +1,4 @@
-# MIKA for the Radtel RT-900: how to work here
+# MIKA for the Radtel RT-900 BT: how to work here
 
 - Nothing is built yet. Begin with the page of a finished radio, for example MIKA-RT-890, and use its layout
 - Copy `tools/check_page.py` and `tools/page.json` from there with the first version, and add a `CHANGELOG.md`

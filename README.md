@@ -1,8 +1,8 @@
-# MIKA for the Radtel RT-900
+# MIKA for the Radtel RT-900 BT
 
 > **Not ready yet. There is nothing to install here so far.**
 
-This will be free firmware for the Radtel RT-900, with the same buttons, settings, three powers, update mode and KITSUNE CPS as the other
+This will be free firmware for the Radtel RT-900 BT, with the same buttons, settings, three powers, update mode and KITSUNE CPS as the other
 MIKA and KITSUNE radios, as far as the radio itself allows. Independent and unofficial: not made or endorsed by the maker.
 
 What that looks like can be seen on the pages that are ready:
