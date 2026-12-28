@@ -12,6 +12,9 @@ that, V1.20P (menu 49 shows the version). So far this was tried with a simulated
 **Why MIKA is harder here:** the RT-900 BT has another kind of processor than the RT-900 without Bluetooth and than the other MIKA radios, a
 Bluetooth chip by JieLi. Firmware for one of the two models doesn't run on the other: never install it there.
 
+**How far it is:** the compiler for this processor works, and most of the wiring is known from the maker's firmware. Nothing of it has been tried
+on a radio. Next comes a way to put the maker's firmware back from a Mac. [What is known about the hardware](docs/hardware.md)
+
 What MIKA and KITSUNE look like can be seen on the pages that are ready:
 
 | Radio | Firmware |
