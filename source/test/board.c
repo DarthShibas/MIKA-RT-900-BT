@@ -7,14 +7,22 @@ void waitus(u32 us)   // up to 21 ms
     TIMER3->CON = BIT(14);
 }
 void waitms(u32 ms) { while (ms--) waitus(1000); }
-static void p33(u8 b) { P33_DAT = b; P33_CON |= BIT(4); for (u32 n = 1000; n && (P33_CON & BIT(1)); n--); }
-u32 power(u32 reg) { P33_CON &= ~BIT(8); P33_CON |= BIT(0); p33(0x80 | (reg >> 8 & 3)); p33(reg); p33(0x5e); u32 v = P33_DAT & 255; P33_CON &= ~0x101u; return v; }   // a register of the power part
-void dog(void) { P33_CON &= ~BIT(8); P33_CON |= BIT(0); p33(0x20); p33(0x80); p33(0x40); P33_CON &= ~0x101u; }   // the watchdog starts from the beginning again
+static u8 p33(u8 b) { P33_DAT = b; P33_CON |= BIT(4); for (u32 n = 1000; n && (P33_CON & BIT(1)); n--); return P33_DAT; }
+static u8 p33reg(u32 how, u32 reg, u8 v)
+{
+    if (reg & 0x8000) P33_CON |= BIT(8) | BIT(0); else P33_CON &= ~BIT(8), P33_CON |= BIT(0);
+    p33(how | (reg >> 8 & 3)); p33(reg); v = p33(v); P33_CON &= ~0x101u; return v;
+}
+u32 power(u32 reg) { return p33reg(0x80, reg, 0x5e); }          // registers of the power part: read, set bits, clear bits
+void poweron(u32 reg, u8 bits) { p33reg(0x20, reg, bits); }
+void poweroff(u32 reg, u8 bits) { p33reg(0x40, reg, ~bits); }
+void dog(void) { poweron(0x80, BIT(6)); }                       // the watchdog starts from the beginning again: 4 seconds
+void restart(void) { poweron(0xa0, BIT(4)); for (;;); }         // and if that doesn't do it, the watchdog does
 static void out(PORT *p, u32 pin, u32 v) { u32 b = BIT(pin); if (v) p->OUT |= b; else p->OUT &= ~b; p->PU &= ~b; p->PD &= ~b; p->DIE |= b; p->DIR &= ~b; }
 static void in(PORT *p, u32 pin) { u32 b = BIT(pin); p->PD &= ~b; p->PU |= b; p->DIE |= b; p->DIR |= b; }
 void board(void)
 {
-    // PB11, which can hold the power on, stays as it is: so the knob always switches the radio off, whatever a program does
+    // PB11 holds the power on. The pins keep their settings through a restart, so it is on already: goodbye() lets it go
     out(PORTB, 4, 1); out(PORTB, 10, 1); out(PORTB, 9, 1); out(PORTB, 8, 1);    // memory chip and screen not selected, screen not in reset
     out(PORTB, 0, 0); out(PORTB, 1, 0); in(PORTB, 2);            // SPI1: clock, data out, data in
     IOMAP1 &= ~BIT(4); SPI1->CON = BIT(14); SPI1->CON |= BIT(3) | BIT(4) | BIT(5) | BIT(7); SPI1->BAUD = 4; SPI1->CON |= BIT(0);
@@ -24,6 +32,13 @@ void board(void)
     in(PORTA, 12); in(PORTA, 3); in(PORTA, 4); in(PORTB, 6);        // PTT, knob, power switch
     out(PORTB, 5, 0); out(PORTB, 7, 1);                       // lamp off, light on
 }
+void goodbye(void)   // the knob was turned to off
+{
+    speaker(0); light(0); lamp(0); PORTB->OUT &= ~BIT(11); PORTB->DIE |= BIT(11); PORTB->DIR &= ~BIT(11);
+    for (u32 i = 0; i < 30; i++) waitms(100), dog();
+    restart();                                          // still here? Then with Radtel's firmware
+}
+void speaker(u32 on) { if (on) poweron(0x8099, BIT(1)); else poweroff(0x8099, BIT(1)); poweroff(0x809a, BIT(1)); }     // PR1
 void lamp(u32 on) { if (on) PORTB->OUT |= BIT(5); else PORTB->OUT &= ~BIT(5); }
 void light(u32 on) { if (on) PORTB->OUT |= BIT(7); else PORTB->OUT &= ~BIT(7); }
 
@@ -77,6 +92,23 @@ u32 radioread(u32 reg)
     return v;
 }
 
+// Writing, for receiving only. What could transmit is refused here, whatever a program asks for: in 30 the bits 1 to 3 (transmit part, amplifier),
+// in 33 the switches 04 and 08 (supply of the two power stages). 36, the power, isn't on the list at all
+u32 radiowrite(u32 reg, u32 v)
+{
+    if (reg == 0x30 ? v & 0x000e : reg == 0x33 ? v & 0x000c : reg != 0x38 && reg != 0x39 && reg != 0x43 && reg != 0x47) return 0;
+    u32 a = reg << 16 | v; CLK(0); PORTC->OUT &= ~BIT(0); waitus(2);
+    for (u32 i = 0; i < 24; i++, a <<= 1) { CLK(0); if (a & 0x800000) PORTA->OUT |= BIT(10); else PORTA->OUT &= ~BIT(10); waitus(2); CLK(1); }
+    CLK(0); PORTC->OUT |= BIT(0); PORTA->OUT &= ~BIT(10); waitus(2); return 1;
+}
+void tune(u32 f)   // in steps of 10 Hz
+{
+    u32 v = radioread(0x33) & ~0x3e3eu;                 // all five switches connected and off, then the one for this band
+    radiowrite(0x33, v | (f >= 30000000 ? 0x20 : 0x10)); radiowrite(0x43, 0x3028);
+    radiowrite(0x38, f & 0xffff); radiowrite(0x39, f >> 16); radiowrite(0x30, 0); radiowrite(0x30, 0xbff1);
+}
+void sound(u32 on) { radiowrite(0x47, on ? 0x6142 : 0x6042); speaker(on); }
+
 // --- keys. Returns one bit for each line and step: 0 to 3 without the matrix, then 4 for each of PC2 to PC5
 u32 keys(void)
 {
@@ -95,7 +127,7 @@ u32 volt(u32 ch)
 }
 
 // --- the programming cable: UART1 on the USB pins, 9600 baud. The radio sends on D+ and receives on D-
-static u8 pk[88] __attribute__((aligned(4))); static u8 rx[40]; static u32 rn;
+static u8 pk[88] __attribute__((aligned(4))), got[536]; static u32 rn;
 void cable(void)
 {
     CLK_CON1 &= ~0xc00u;                                // its clock: 48 MHz
@@ -103,22 +135,25 @@ void cable(void)
     USB_CON0 = 0; USB_IO = 0xf58; IOMAP3 = (IOMAP3 & ~0xf000f0u) | 0x100040; IOMAP2 = (IOMAP2 & ~0x3fu) | 62;
     UART1->CON0 = 0x3401;
 }
-static u32 crc(const u8 *p, u32 n) { u32 c = 0; while (n--) { c ^= *p++ << 8; for (u32 i = 0; i < 8; i++) c = c & 0x8000 ? c << 1 ^ 0x1021 : c << 1; c &= 0xffff; } return c; }
-void send(const char *s)   // 'M' and a line of text, in a packet like those of the update
+u32 crc(const u8 *p, u32 n) { u32 c = 0; while (n--) { c ^= *p++ << 8; for (u32 i = 0; i < 8; i++) c = c & 0x8000 ? c << 1 ^ 0x1021 : c << 1; c &= 0xffff; } return c; }
+void packet(const u8 *p, u32 n)   // n up to 80
 {
-    u32 n = 0; while (s[n] && n < 76) pk[5 + n] = s[n], n++;
-    pk[0] = 0xaa; pk[1] = 0x55; pk[2] = n + 1; pk[3] = 0; pk[4] = 'M'; u32 c = crc(pk, n + 5); pk[n + 5] = c; pk[n + 6] = c >> 8;
-    UART1->CON0 |= BIT(13); UART1->TXADR = (u32)pk; UART1->TXCNT = n + 7; sync();
-    for (u32 t = (n + 7) * 11 + 20; t && !(UART1->CON0 & BIT(15)); t--) waitus(100), dog();
+    for (u32 i = 0; i < n; i++) pk[4 + i] = p[i];
+    pk[0] = 0xaa; pk[1] = 0x55; pk[2] = n; pk[3] = 0; u32 c = crc(pk, n + 4); pk[n + 4] = c; pk[n + 5] = c >> 8;
+    UART1->CON0 |= BIT(13); UART1->TXADR = (u32)pk; UART1->TXCNT = n + 6; sync();
+    for (u32 t = (n + 6) * 11 + 20; t && !(UART1->CON0 & BIT(15)); t--) waitus(100), dog();
     UART1->CON0 |= BIT(13);
 }
-u32 hear(void)   // a packet from the computer? Its second byte, or 0. The first one is 'M'
+void send(const char *s) { u8 p[80]; u32 n = 0; p[0] = 'M'; while (s[n] && n < 76) p[1 + n] = s[n], n++; packet(p, n + 1); }   // a line of text
+const u8 *hear(u32 *n)   // a whole packet from the computer, or 0. To be called at least once a millisecond
 {
     while (UART1->CON0 & BIT(14)) {
         u8 b = UART1->BUF; UART1->CON0 |= BIT(12); sync();
-        if (rn == 0 && b != 0xaa) continue; if (rn == 1 && b != 0x55) { rn = b == 0xaa; continue; }
-        rx[rn++] = b; if (rn > 3 && (rx[3] || rx[2] > 30 || rx[2] < 2)) { rn = 0; continue; }
-        if (rn > 4 && rn == rx[2] + 6u) { u32 n = rn; rn = 0; if (crc(rx, n - 2) == (rx[n - 2] | rx[n - 1] << 8) && rx[4] == 'M') return rx[5]; }
+        if (rn == 0 && b != 0xaa) continue;
+        if (rn == 1 && b != 0x55) { rn = b == 0xaa; continue; }
+        got[rn++] = b; if (rn < 4) continue;
+        u32 l = got[2] | got[3] << 8; if (!l || l > sizeof got - 6) { rn = 0; continue; }
+        if (rn == l + 6) { rn = 0; if (crc(got, l + 4) == (got[l + 4] | got[l + 5] << 8)) { *n = l; return got + 4; } }
     }
     return 0;
 }

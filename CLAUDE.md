@@ -2,6 +2,8 @@
 
 - There is no firmware yet, only test programs that run from the memory: `source/`, and "Test programs" in `docs/hardware.md`. Publish one with `cps/release_firmware.py --test` in
   KITSUNE-Amateur-Radio-CPS, each with a new version (MIKA v0.1, v0.2 …). They never transmit and never write to the flash memory unless the owner knows and agrees
+- Buttons: VFO/MR and OK are the two halves of one button, and so are A/B and EXIT. The lock is printed on #, FM on 0, so the lock goes on held # here
+- PTT and the cable share a line: transmit only when PTT stays low, and never while a computer talks
 - For the first firmware, begin with the page of a finished radio, for example MIKA-RT-890, and use its layout
 - Copy `tools/check_page.py` and `tools/page.json` from there with the first version, and add a `CHANGELOG.md`
 - Read `docs/hardware.md` first: chips, pins, update file, cable protocol and tools, with how sure each is. Keep it up to date

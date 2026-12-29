@@ -18,8 +18,12 @@ Bluetooth chip by JieLi. Firmware for one of the two models doesn't run on the o
 
 **How far it is:** the compiler for this processor works, most of the wiring is known from the maker's firmware, and so is the way an update gets into the radio. Now small test
 programs find out the rest. They run from the radio's memory only: they never transmit, they replace nothing, and after switching the radio off and on, Radtel's firmware is back.
-The first one is ready, with KITSUNE CPS 2.96 or later: RT-900 BT, Firmware, **Get the newest test program…**. It was tried on a computer, with Radtel's own update mode, but **not on a
-real radio yet**. Its source is in [`source`](source).
+They come with KITSUNE CPS 2.96 or later: RT-900 BT, Firmware, **Get the newest test program…**. Their source is in [`source`](source).
+
+| Program | What it tries | Where it was tried |
+|---|---|---|
+| MIKA test 1 | Screen, light, all 20 keys, radio chip, voltages, cable | Works on a real radio |
+| MIKA test 2 | MIKA's own update mode, and weather radio with sound | On a computer, with Radtel's own update mode. Not on a real radio yet |
 
 [What is known about the hardware](docs/hardware.md)
 

@@ -3,18 +3,18 @@
 Found on December 27 and 28, 2026, by studying the maker's firmware V1.20P (board H1.1B) and its update program, and by running the parts that do
 an update on a computer. Facts for writing own firmware; none of the maker's code or files is here.
 
-**On a real radio** two things were tried, both on December 28, 2026, and both work: reading and writing the channels and settings with KITSUNE CPS 2.72, and the whole way
-of an update with the version the radio already had. The update mode, the loader over the cable and the comparison are confirmed by that; nothing had to be written. Nothing was
-measured on a board.
+**On a real radio** these were tried on December 28, 2026, and work: reading and writing the channels and settings with KITSUNE CPS 2.72; the whole way of an update with the version the
+radio already had, so nothing had to be written; and test 1, a program of our own from the memory, with screen, light, all keys, the radio chip, voltages and the cable in both directions.
+Nothing was measured on a board.
 
 ## Chips
 
 | Part | Finding | How sure |
 |---|---|---|
 | Processor | JieLi AC695X, family BR23, instruction set pi32v2, with 1 MB of flash memory | Named in the firmware file. The size follows from the layout below |
-| Radio chip | BK4819 family | Register values match the BK4819 driver Radtel published for the RT-900 without Bluetooth |
+| Radio chip | BK4829, a successor of the BK4819 | Its register 0 says 4829, on a real radio. The registers are used like those of the BK4819 |
 | Screen | ST7735 type, 160 x 128, 16 bits for each point | Its commands (2A, 2B, 2C, 11, 29, 36, 3A, B1, E0) are sent to it, with 36 = 60 and 3A = 05 |
-| Memory chip | SPI flash on the same bus as the screen. Channels, settings and calibration are in it | Read (03) and block erase (52) with a 24-bit address are sent to it |
+| Memory chip | SPI flash on the same bus as the screen, 1 MB, answers 9F with EF 40 14. Channels, settings and calibration are in it | Read (03) and block erase (52) with a 24-bit address are sent to it |
 | FM broadcast | Probably the receiver inside the processor. RDS: not known | Only names of tasks (fm_inside) |
 
 ## Pins
@@ -29,22 +29,47 @@ The program asks for a pin by its number and then changes one bit. Number and bi
 | PB4 | Memory chip: select | Sure |
 | PC2 to PC5 | Keypad: the lines that are driven | Sure |
 | PA6 to PA9 | Keypad: the lines that are read, low when pressed, with the processor's pull-ups. One key on each of them connects to ground, without the matrix: the two side keys are on PA7 and PA8 | Sure |
-| PA12 | PTT, low when pressed | Sure: with it, keys at switch-on choose the hidden modes |
+| PA12 | PTT, low when pressed. **The data of the cable pulls it low too**, for a moment with each byte: seen on a real radio. A firmware must wait until it stays low before it transmits, and never transmit while the computer talks | Sure |
 | USB D+ and D− (numbers 61 and 62) | The programming cable, on the processor's unit UART1: the radio sends on D+ and receives on D− | Sure for updates |
 | PB7 | Screen light, on when high | Sure: follows the light setting |
 | PB6 | Power switch, high when it is turned off | Sure: the program saves and switches off then |
-| PB11 | Holds the power on; low switches the radio off | Likely. The loader doesn't touch it, and the radio stays on |
-| PA1, PB3 | Voltages, measured with channels 0 and 6. One should be the battery | Which is which: open |
-| PA3, PA4 | Read as a pair, with pull-ups: probably a knob that turns in steps | Likely |
+| PB11 | Holds the power on; low switches the radio off | Likely. It keeps its setting through a restart |
+| PB3 | Battery voltage, channel 6. About 786 of 1023 with a battery in use; which voltage that is: open | Likely |
+| PA1 | Another voltage, channel 0. Near 0 in test 1, purpose open | Open |
+| PA3, PA4 | The knob for channels: both high at rest, one after the other low with each step | Sure |
 | PB5 | Receive lamp: on while a signal opens the squelch | Likely |
-| PR1 | Speaker amplifier | Likely |
+| PR1 | Speaker amplifier, on when high. The sound comes straight from the radio chip, not through the processor. The PR pins are in the power part: out is register 8099, direction 809A, one bit each | Likely |
 | PR0 | An output, perhaps the transmit lamp | Open |
 | PC7 | An output, purpose open | Open |
 
 Transmit power goes through the radio chip (register 36), as in Radtel's published source. Its outputs also switch the receive and transmit
 paths of the bands there; not compared for this radio yet. Open: microphone path.
 
-The keypad has 20 places: 4 lines (PC2 to PC5, one at a time low) by 4 (PA6 to PA9), and the 4 keys to ground. Which key is where: open, test 1 asks.
+The keypad has 20 places, all confirmed on a real radio. VFO/MR and OK are the two halves of one button, and so are A/B and EXIT:
+
+| Low | PA6 | PA7 | PA8 | PA9 |
+|---|---|---|---|---|
+| PC5 | OK | 1 | 4 | 7 |
+| PC4 | up | 2 | 5 | 8 |
+| PC3 | down | 3 | 6 | 9 |
+| PC2 | EXIT | * | 0 | VFO/MR |
+| ground, always | A/B | side, lower | side, upper (orange) | # |
+
+The lock is printed on #, FM on 0.
+
+**The pins keep their settings through a restart**, and so do the registers of the radio chip and the picture on the screen. The watchdog is on, with 4 seconds.
+
+## Receiving
+
+The radio chip is set up and receiving when the update mode begins. From the maker's program:
+
+| Register | For |
+|---|---|
+| 38, 39 | Frequency in steps of 10 Hz, low and high half. Then 30 to 0 and back to BFF1 |
+| 33 | Switches on the chip's pins. Receiving: 10 from 100 to 300 MHz, 20 above. **04 and 08 feed the two power stages** (up to 300 MHz, above). The upper half connects each of them when its bit is 0 |
+| 43 | 3028 for wide FM |
+| 47 | 6142 sound on, 6042 off |
+| 67, 65 | Signal strength (9 bits), noise (7 bits) |
 
 ## The flash memory in the processor
 
@@ -59,6 +84,9 @@ The keypad has 20 places: 4 lines (PC2 to PC5, one at a time low) by 4 (PA6 to P
 | 0xED000 | USER, 0x8000 bytes |
 | 0xF5000 | USERLOGO, 0xA000 bytes |
 | 0xFF000 | The chip's key |
+
+The processor reaches it through its unit SPI0. The select line is PA13 or PD3: bit 16 of the register IOMAP CON0 tells which, and on the real radio it is PA13. Before the first command it may
+still be in a fast reading mode: send FF four times, then AB FF FF FF.
 
 An update changes 0x3000 to 0x95000, VM and BTIF. It doesn't write to the start program, USER, USERLOGO, the key or the memory chip. What the Bluetooth part has in
 VM is copied to its end first, and then the first 4 KB of VM are erased. Whether the radio finds that copy again wasn't looked into: Bluetooth devices may have to be
@@ -112,7 +140,8 @@ have this update mode without anything of Radtel's.
 ### The note for the start program
 
 112 bytes, 256 bytes before the end of a 4 KB block (0xEAF00 in V1.20P), and also in the memory, which lasts through a restart. It is `UPDATA_PARM` in
-`include_lib/update/update.h` of the SDK: checksum of bytes 2 to 79, 5A04 for the cable, 5A01 for ready, 5441, at 40 the numbers of the two pins and the speed, at 72 the place of the loader.
+`include_lib/update/update.h` of the SDK: checksum of bytes 2 to 79, 5A04 for the cable, 5A01 for ready, 5441, at 40 the pin for sending (61), at 44 the one for receiving (62),
+at 48 the speed, at 72 the place of the loader. There, 32 bytes come first: checksum of what follows, FFFF, place, length with these 32 bytes, 41 FF FF FF, `LOADER.BIN`.
 
 ### If it breaks off
 
@@ -154,12 +183,17 @@ checksum. So a file with nothing but our own program in it is fetched, kept in V
 After switching off and on, the start program finds the maker's firmware in order and starts it.
 
 - `source/build.sh` makes such a file from `source/test/`, `source/pack.py` packs it. KITSUNE CPS sends it and shows the lines of text it reports (Firmware page, 2.96 and later)
-- A test program clears the note in the memory first, so that every restart leads to the maker's firmware. It doesn't touch PB11, so the knob always switches the radio off
+- A test program clears the note in the memory first, so that every restart leads to the maker's firmware. PB11 stays on through the restart, so the program itself must switch the radio off when the knob is turned (PB6), by
+  letting PB11 go. Test 1 didn't: there the battery is the only sure switch
 - It resets the watchdog (register 80 of the power part, bit 6) and has no loop that can wait forever
-- It never writes to the radio chip, only reads
+- Writing to the radio chip goes through one function, `radiowrite` in `source/test/board.c`. It refuses everything that could transmit: the transmit bits of 30, the switches 04 and 08 of 33, and
+  every register that isn't needed for receiving
 - The messages are packed like those of the update: `4D` and a line of text from the radio, `4D 50` from the computer as a sign of life
-- **Test 1** (December 28, 2026): screen, keys, lamp, light, voltages, radio chip, cable in both directions. Tried with the maker's update mode and start program on a computer, with
-  a simulated screen, keypad and chips. **Not on a real radio yet**
+- **Test 1** (December 28, 2026): screen, keys, lamp, light, voltages, radio chip, cable in both directions. **Works on a real radio.** Its source is in the history of this repository
+- **Test 2**: MIKA's own update mode, `source/test/update.c`, and receiving. Started by the maker's update mode, it fetches itself a second time from the computer, writes itself where the maker's
+  update mode puts the loader, leaves the note and restarts. When it says "update mode works", the start program has started it from there. It writes only from 0xE6000 to 0xEAFFF, and only after the head of
+  the flash memory was read correctly. Then it plays weather radio. Tried on a computer: with a bad cable, a silent computer, both kinds of select pin, and the power cut off at 27 different steps;
+  the maker's firmware stayed untouched every time. **Not on a real radio yet**
 
 ## Tools
 
