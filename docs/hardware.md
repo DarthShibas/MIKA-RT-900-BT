@@ -5,6 +5,7 @@ an update on a computer. Facts for writing own firmware; none of the maker's cod
 
 **On a real radio** these were tried on December 28, 2026, and work: reading and writing the channels and settings with KITSUNE CPS 2.72; the whole way of an update with the version the
 radio already had, so nothing had to be written; and test 1, a program of our own from the memory, with screen, light, all keys, the radio chip, voltages and the cable in both directions.
+Test 2 worked in part, see Test programs. **With the programming plug in, the radio's speaker is off**, so nothing can be heard then: that is how the owner found it.
 Nothing was measured on a board.
 
 ## Chips
@@ -36,10 +37,10 @@ The program asks for a pin by its number and then changes one bit. Number and bi
 | PB11 | Holds the power on; low switches the radio off | Likely. It keeps its setting through a restart |
 | PB3 | Battery voltage, channel 6. About 786 of 1023 with a battery in use; which voltage that is: open | Likely |
 | PA1 | Another voltage, channel 0. Near 0 in test 1, purpose open | Open |
-| PA3, PA4 | The knob for channels: both high at rest, one after the other low with each step | Sure |
+| PA3, PA4 | The knob for channels: both high at rest, one after the other low with each step. To the right PA3 goes low first, as far as test 2 showed. It must be looked at more often than every few milliseconds: test 2 lost quick clicks while it was drawing | Sure |
 | PB5 | Receive lamp: on while a signal opens the squelch | Likely |
 | PR1 | Speaker amplifier, on when high. The sound comes straight from the radio chip, not through the processor. The PR pins are in the power part: out is register 8099, direction 809A, one bit each | Likely |
-| PR0 | An output, perhaps the transmit lamp | Open |
+| PR0 | Transmit lamp: switched on where the program begins to transmit | Likely |
 | PC7 | An output, purpose open | Open |
 
 Transmit power goes through the radio chip (register 36), as in Radtel's published source. Its outputs also switch the receive and transmit
@@ -61,17 +62,35 @@ The lock is printed on #, FM on 0.
 
 ## Receiving
 
-The radio chip is set up and receiving when the update mode begins. From the maker's program:
+After switching on, the radio chip knows nothing, and the update mode doesn't set it up: register 30 is 0 then, 67 reads 0 and 65 reads 127. (In test 1 it was still set up from before.) The settings are in
+`setup` in `source/test/board.c`: reset with 8000 and 0 in register 0, then the list, and 37 = 9F1F to receive. From the maker's program:
 
 | Register | For |
 |---|---|
-| 38, 39 | Frequency in steps of 10 Hz, low and high half. Then 30 to 0 and back to BFF1 |
+| 38, 39 | Frequency in steps of 10 Hz, low and high half. Then 30 to 0, 0200 and BFF1 |
 | 33 | Switches on the chip's pins. Receiving: 10 from 100 to 300 MHz, 20 above. **04 and 08 feed the two power stages** (up to 300 MHz, above). The upper half connects each of them when its bit is 0 |
 | 43 | 3028 for wide FM |
 | 47 | 6142 sound on, 6042 off |
 | 67, 65 | Signal strength (9 bits), noise (7 bits) |
 
 ## The flash memory in the processor
+
+**It doesn't begin at the same place in every radio.** It can begin at 0, 0x1000 or 0x10000, and everything behind moves along. The start program is told by the chip where it is, and Radtel's file has the
+firmware for all of them. The loader looks at the three places one after the other: the entries at 0x20 and 0x00 from there must have the right checksums. So a program must read the places from the radio's own
+lists and never assume them: the entry at 0x60 gives the list of the program area, and there `VM` has its place and length as real addresses, the others count from that list.
+
+| Version in the file | Begins at | Smallest step | List of the program area | VM | Memory |
+|---|---|---|---|---|---|
+| `flash.bin` | 0 | 4096 | 0x3000 | 0xCF000 to 0xEB000 | 1 MB |
+| `flash2.bin` | 0 | 256 | 0x2200 | 0xCF000 to 0xEC000 | 1 MB |
+| `flash3.bin` | 0x10000 | 4096 | 0x13000 | 0xDF000 to 0x1EB000 | 2 MB |
+| `flash4.bin` | 0x10000 | 256 | 0x12200 | 0xDF000 to 0x1EC000 | 2 MB |
+| `flash5.bin` | 0x1000 | 4096 | 0x4000 | 0xD0000 to 0xEC000 | 1 MB |
+| `flash6.bin` | 0x1000 | 256 | 0x3200 | 0xD0000 to 0xEC000 | 1 MB |
+
+The owner's radio has a memory of 1 MB that answers 9F with 85 60 14, and doesn't seem to begin at 0: test 2 looked only there and stopped, just as it does on a
+computer with a memory that begins at 0x1000. Most likely it is the kind of `flash5.bin`; test 3 tells.
+**All places below are those of `flash.bin`.**
 
 | From | What |
 |---|---|
@@ -104,7 +123,7 @@ It is a JieLi UFW container under a mask of Radtel's.
 - **Head:** 64 bytes, scrambled with FFFF. Checksum of what follows, at 4 the length of the file, at 8 the number of parts, at 16 `AC695X`
 - **List of parts:** 80 bytes each, scrambled with FFFF from the start again. Checksum of what follows, at 4 the checksum of the part, at 8 its place, at
   12 its length, at 64 its name
-- **`flash.bin`, `flash2.bin` to `flash6.bin`:** the whole firmware, six times, for flash chips that are divided in different ways. The loader takes the one that fits.
+- **`flash.bin`, `flash2.bin` to `flash6.bin`:** the whole firmware, six times, for flash memories that begin at different places and are divided in different ways: the table above. The loader takes the one that fits.
   The head of the flash is scrambled with FFFF, the program area with the chip's key C70F, combined with a quarter of the address. Both start again every 32 bytes
 - **`ota.bin`:** ten loaders for the different ways to update. The one for the cable is `uart_user.bin`, 19,062 bytes, packed with LZ4; 21,768 bytes unpacked
 - The checksums stored for `isd_config.ini`, `script.ver` and `blimit.bin` don't match what is in them. The loader doesn't look at them
@@ -139,9 +158,9 @@ have this update mode without anything of Radtel's.
 
 ### The note for the start program
 
-112 bytes, 256 bytes before the end of a 4 KB block (0xEAF00 in V1.20P), and also in the memory, which lasts through a restart. It is `UPDATA_PARM` in
+112 bytes, 256 bytes before the end of VM (0xEAF00 in V1.20P, 0xEBF00 if the memory begins at 0x1000), and also in the memory, which lasts through a restart. It is `UPDATA_PARM` in
 `include_lib/update/update.h` of the SDK: checksum of bytes 2 to 79, 5A04 for the cable, 5A01 for ready, 5441, at 40 the pin for sending (61), at 44 the one for receiving (62),
-at 48 the speed, at 72 the place of the loader. There, 32 bytes come first: checksum of what follows, FFFF, place, length with these 32 bytes, 41 FF FF FF, `LOADER.BIN`.
+at 48 the speed, at 72 the place of the loader. The maker's update mode puts the loader as far to the end as its length allows, in whole steps of the table above. There, 32 bytes come first: checksum of what follows, FFFF, place, length with these 32 bytes, 41 FF FF FF, `LOADER.BIN`.
 
 ### If it breaks off
 
@@ -154,6 +173,8 @@ The loader erases the block at 0x3000 first, writes from the end to the start, a
 - From then on, the radio starts the loader, and the update can be repeated until it works. The screen stays empty
 - **One moment isn't covered:** the last 512 bytes are written as two pages, 0x3000 and then 0x3100. If the power fails between the two, about a thousandth of a second, the list is in order
   but the start of the program is missing. The cable can't repair that. A pulled plug can't cause it, because both pages are already in the radio by then
+- **A radio with the smaller step** can get the other division: with a memory chip that answers 85 60 14, the loader took the version with steps of 4096 and wrote everything again, the start program
+  too. A power cut in that moment can't be repaired over the cable. Seen on a computer only. A radio that says "had this exact firmware already" isn't one of them
 
 ### Error numbers of the loader
 
@@ -174,7 +195,7 @@ The loader erases the block at 0x3000 first, writes from the end to the start, a
 
 The start program, the update mode and the loader were run on a computer, instruction by instruction, with a simulated flash chip and serial line, against KITSUNE CPS itself.
 An update to another version, the same version again, a cable with faults, a plug pulled out in the middle, and the power cut off at 76 different moments: in the end the
-right firmware was in the flash every time. This can't show a wrong idea about the hardware, and writing wasn't tried on a real radio. The simulation needs the maker's files, so it isn't here.
+right firmware was in the flash every time. That was with a memory that begins at 0. With one that begins at 0x1000: another version, a shorter one, and five power cuts, all right as well. This can't show a wrong idea about the hardware, and writing wasn't tried on a real radio. The simulation needs the maker's files, so it isn't here.
 
 ## Test programs
 
@@ -190,10 +211,13 @@ After switching off and on, the start program finds the maker's firmware in orde
   every register that isn't needed for receiving
 - The messages are packed like those of the update: `4D` and a line of text from the radio, `4D 50` from the computer as a sign of life
 - **Test 1** (December 28, 2026): screen, keys, lamp, light, voltages, radio chip, cable in both directions. **Works on a real radio.** Its source is in the history of this repository
-- **Test 2**: MIKA's own update mode, `source/test/update.c`, and receiving. Started by the maker's update mode, it fetches itself a second time from the computer, writes itself where the maker's
-  update mode puts the loader, leaves the note and restarts. When it says "update mode works", the start program has started it from there. It writes only from 0xE6000 to 0xEAFFF, and only after the head of
-  the flash memory was read correctly. Then it plays weather radio. Tried on a computer: with a bad cable, a silent computer, both kinds of select pin, and the power cut off at 27 different steps;
-  the maker's firmware stayed untouched every time. **Not on a real radio yet**
+- **Test 2** (December 28, 2026), on a real radio: MIKA's own update mode stopped at its first check, because it expected the memory to begin at 0. **Nothing was written.** The radio chip wasn't set up, so
+  the signal was 0 everywhere. Knob, keys and battery worked, and Radtel's firmware was back after switching off and on
+- **Test 3**: MIKA's own update mode, `source/test/update.c`, and receiving. Started by the maker's update mode, it reads the places from the radio's lists and fetches itself a second time from the computer.
+  Then it compares: the maker's update mode has just written the same program, and it must be found, byte for byte, where its note says. Only then does it write itself into the last 20 KB of VM, leave the note
+  and restart. When it says "update mode works", the start program has started it from there. Then it sets up the radio chip and plays weather radio. While the plug is out it keeps its report and sends it later.
+  Tried on a computer: all six kinds of memory, a bad cable, a silent computer, damaged lists, both kinds of select pin, and the power cut off at 56 different steps; the maker's firmware stayed untouched
+  every time. **Not on a real radio yet**
 
 ## Tools
 

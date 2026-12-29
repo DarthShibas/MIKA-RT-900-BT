@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh test2 "MIKA test 2 for the RT-900 BT" MIKA_v0.2_RT-900-BT-test.bin
+# build.sh test3 "MIKA test 3 for the RT-900 BT" MIKA_v0.3_RT-900-BT-test.bin
 # Compiles a test program and packs it for the radio's update mode. Needs JieLi's compiler in /opt/jieli: docs/hardware.md, Tools
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"; O="${TMPDIR:-/tmp}/mika-rt900"; B=/opt/jieli/pi32v2/bin; mkdir -p "$O"; cd "$HERE/test"

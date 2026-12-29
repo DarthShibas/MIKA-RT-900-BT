@@ -23,7 +23,8 @@ They come with KITSUNE CPS 2.96 or later: RT-900 BT, Firmware, **Get the newest 
 | Program | What it tries | Where it was tried |
 |---|---|---|
 | MIKA test 1 | Screen, light, all 20 keys, radio chip, voltages, cable | Works on a real radio |
-| MIKA test 2 | MIKA's own update mode, and weather radio with sound | On a computer, with Radtel's own update mode. Not on a real radio yet |
+| MIKA test 2 | MIKA's own update mode, and weather radio | On a real radio, in part: the update mode stopped at its first check, before it wrote anything, and the radio chip wasn't switched on. Both are understood |
+| MIKA test 3 | The same again, with both put right | On a computer, with Radtel's own update mode. Not on a real radio yet |
 
 [What is known about the hardware](docs/hardware.md)
 

@@ -12,6 +12,8 @@
   memory only and never transmit, then a first small firmware without transmitting, then the rest
 - The first thing any firmware of ours does is look at the two side keys and go into the update mode when both are held. JieLi's published source for it is `apps/common/update/uart_update.c`
   in their SDK. The maker's start program stays
+- The memory doesn't begin at the same place in every radio: read every place from the radio's own lists, as `layout()` in `source/test/update.c` does. Before writing, check that what is there is what you expect
+- With the plug in, the radio's speaker is off: anything to be heard needs the plug out, and a report that waits
 - Radtel's firmware file, parts of it and anything unpacked from it never go into the repository, only facts about it
 - Until there is firmware, KITSUNE CPS handles the radio with its maker's firmware: `cps/radios/rt900bt.js` in KITSUNE-Amateur-Radio-CPS
 - Don't promise firmware on the page before it is certain that it can be built and that a failed update can be repaired
